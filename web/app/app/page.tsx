@@ -114,7 +114,11 @@ export default function AppPage() {
         setEvents(stamped);
         return;
       }
-      await fetch(`${apiBase()}/simulate/inject-fault?type=${type}`, { method: "POST" });
+      const res = await fetch(`${apiBase()}/simulate/inject-fault?type=${type}`, { method: "POST" });
+      if (!res.ok) {
+        setLastInjectedType(null);
+        throw new Error(`inject ${res.status}`);
+      }
       await refreshEventsLive();
     } catch (e) {
       setError(String(e));
