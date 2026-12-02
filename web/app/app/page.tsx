@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiBase, apiHealthy } from "@/lib/api";
 import { DEMO_EVENTS, demoReportFor, type EventRow, type ReportRow } from "@/lib/demo-data";
+import { claim, release } from "@/lib/inflight.mjs";
 
 function readLang(): "en" | "ja" {
   if (typeof window === "undefined") return "en";
@@ -28,6 +29,7 @@ export default function AppPage() {
     }
   }, [lang]);
   const [busy, setBusy] = useState(false);
+  const inflight = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"checking" | "live" | "demo">("checking");
   const [faultTypes, setFaultTypes] = useState<string[]>([
@@ -94,6 +96,7 @@ export default function AppPage() {
   }, [lastInjectedType]);
 
   async function inject(type: string) {
+    if (!claim(inflight)) return;
     setLastInjectedType(type);
     setBusy(true);
     setError(null);
@@ -117,10 +120,12 @@ export default function AppPage() {
       setError(String(e));
     } finally {
       setBusy(false);
+      release(inflight);
     }
   }
 
   async function diagnose(eventId: string) {
+    if (!claim(inflight)) return;
     setBusy(true);
     setError(null);
     try {
@@ -135,6 +140,7 @@ export default function AppPage() {
       setError(String(e));
     } finally {
       setBusy(false);
+      release(inflight);
     }
   }
 
@@ -244,8 +250,9 @@ export default function AppPage() {
           {events.map((e) => (
             <button
               key={e.event_id}
+              disabled={busy}
               onClick={() => diagnose(e.event_id)}
-              className="block w-full rounded-2xl border border-white/[0.06] bg-ink-elevated p-4 text-left hover:border-accent/40"
+              className="block w-full rounded-2xl border border-white/[0.06] bg-ink-elevated p-4 text-left hover:border-accent/40 disabled:opacity-50"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-sm text-accent">{e.fault_code || "n/a"}</span>
