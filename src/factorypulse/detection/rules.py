@@ -20,13 +20,16 @@ def load_thresholds(config_path: Path) -> dict[str, Any]:
 def score_against_rule(value: float, rule: dict[str, Any]) -> tuple[Severity, float] | None:
     fault_above = float(rule["fault_above"])
     warn_above = float(rule["warn_above"])
-    if value >= fault_above:
-        span = max(fault_above * 0.25, 1e-6)
-        score = min(1.0, 0.8 + (value - fault_above) / span * 0.2)
+    # The higher bar is the fault, even if the two keys were stored swapped.
+    severe = max(fault_above, warn_above)
+    mild = min(fault_above, warn_above)
+    if value >= severe:
+        span = max(severe * 0.25, 1e-6)
+        score = min(1.0, 0.8 + (value - severe) / span * 0.2)
         return Severity.fault, score
-    if value >= warn_above:
-        span = max(fault_above - warn_above, 1e-6)
-        score = 0.65 + 0.14 * ((value - warn_above) / span)
+    if value >= mild:
+        span = max(severe - mild, 1e-6)
+        score = 0.65 + 0.14 * ((value - mild) / span)
         return Severity.warn, min(score, 0.79)
     return None
 

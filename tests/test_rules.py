@@ -30,6 +30,18 @@ def test_score_against_rule_fault():
     assert score >= 0.80
 
 
+def test_swapped_thresholds_still_warn_before_fault():
+    swapped = {**RULE, "warn_above": 195.0, "fault_above": 185.0}
+    hit = score_against_rule(190.0, swapped)
+    assert hit is not None
+    severity, score = hit
+    assert severity.value == "warn"
+    assert 0.65 <= score < 0.80
+    fault = score_against_rule(200.0, swapped)
+    assert fault is not None
+    assert fault[0].value == "fault"
+
+
 def test_evaluate_sample_match():
     event = evaluate_sample(
         machine="vffs_packager",
