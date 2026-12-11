@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiBase, apiHealthy } from "@/lib/api";
 import { DEMO_EVENTS, demoReportFor, type EventRow, type ReportRow } from "@/lib/demo-data";
+import { busyHint } from "@/lib/busy-hint.mjs";
 import { claim, release } from "@/lib/inflight.mjs";
 
 function readLang(): "en" | "ja" {
@@ -29,6 +30,7 @@ export default function AppPage() {
     }
   }, [lang]);
   const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState<"inject" | "diagnose" | null>(null);
   const inflight = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"checking" | "live" | "demo">("checking");
@@ -98,6 +100,7 @@ export default function AppPage() {
   async function inject(type: string) {
     if (!claim(inflight)) return;
     setLastInjectedType(type);
+    setActivity("inject");
     setBusy(true);
     setError(null);
     try {
@@ -124,12 +127,14 @@ export default function AppPage() {
       setError(String(e));
     } finally {
       setBusy(false);
+      setActivity(null);
       release(inflight);
     }
   }
 
   async function diagnose(eventId: string) {
     if (!claim(inflight)) return;
+    setActivity("diagnose");
     setBusy(true);
     setError(null);
     try {
@@ -144,6 +149,7 @@ export default function AppPage() {
       setError(String(e));
     } finally {
       setBusy(false);
+      setActivity(null);
       release(inflight);
     }
   }
@@ -180,6 +186,7 @@ export default function AppPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [faultTypes, busy, mode]);
 
+  const hint = busyHint(activity);
 
   return (
     <main className="mx-auto grid max-w-6xl gap-6 px-6 py-10 lg:grid-cols-2">
@@ -224,8 +231,8 @@ export default function AppPage() {
         </div>
         {faultTypes.length > 0 && (
           <p className={`mb-3 text-xs ${busy ? "text-zinc-600" : "text-zinc-500"}`}>
-            {busy ? (
-              <>Injecting...</>
+            {hint ? (
+              <>{hint}</>
             ) : (
               <>
                 Press <span className="font-mono text-accent">i</span> or{" "}
